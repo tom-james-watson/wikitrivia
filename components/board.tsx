@@ -7,7 +7,7 @@ import {
   drawNextCard,
   preloadImage,
 } from "../lib/game-selection";
-import { tickForMovedGap, vibrateForPlacement } from "../lib/haptics";
+import { vibrateForPlacement } from "../lib/haptics";
 import {
   createPlacementAnimationState,
   PlacementAnimationState,
@@ -75,7 +75,6 @@ export default function Board(props: Props) {
   const restoredCompletedGame = restoredFromSnapshot && state.lives <= 0;
 
   const haptics = useHaptics();
-  const lastGapTickRef = React.useRef(-Infinity);
   const [isDragging, setIsDragging] = React.useState(false);
   const [deckState, setDeckState] = React.useState<
     "hidden" | "ready" | "revealing"
@@ -329,27 +328,19 @@ export default function Board(props: Props) {
     const nextPreviewIndex = getProjectedDropIndex(point, rect);
     previewIndexRef.current = nextPreviewIndex;
     setPreviewIndex(nextPreviewIndex);
-    lastGapTickRef.current = -Infinity;
   }
 
-  function updatePreviewIndex(nextPreviewIndex: number | null) {
-    const previousPreviewIndex = previewIndexRef.current;
-    if (previousPreviewIndex === nextPreviewIndex) {
-      return;
-    }
+  const updatePreviewIndex = React.useCallback(
+    (nextPreviewIndex: number | null) => {
+      if (previewIndexRef.current === nextPreviewIndex) {
+        return;
+      }
 
-    previewIndexRef.current = nextPreviewIndex;
-    setPreviewIndex(nextPreviewIndex);
-
-    if (haptics.enabled) {
-      lastGapTickRef.current = tickForMovedGap(
-        previousPreviewIndex,
-        nextPreviewIndex,
-        performance.now(),
-        lastGapTickRef.current,
-      );
-    }
-  }
+      previewIndexRef.current = nextPreviewIndex;
+      setPreviewIndex(nextPreviewIndex);
+    },
+    [],
+  );
 
   function commitDeckDrop(
     card: PreparedCard,
@@ -358,6 +349,9 @@ export default function Board(props: Props) {
   ) {
     const newPlayed = [...state.played];
     const { correct, delta } = checkCorrect(newPlayed, card, droppedIndex);
+    if (haptics.enabled) {
+      vibrateForPlacement(correct);
+    }
     const finalIndex = correct ? droppedIndex : droppedIndex + delta;
 
     newPlayed.splice(finalIndex, 0, {
@@ -850,13 +844,6 @@ export default function Board(props: Props) {
           flight={placementAnimation}
           onComplete={() => {
             if (pendingResolvedState) {
-              const resolvedCard = pendingResolvedState.played.find(
-                (card) => card.id === placementAnimation.card.id,
-              );
-              if (haptics.enabled && resolvedCard) {
-                vibrateForPlacement(resolvedCard.played.correct);
-              }
-
               if (pendingResolvedState.lives <= 0) {
                 setFrozenDeckState({
                   deckState,
