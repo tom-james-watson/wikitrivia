@@ -7,11 +7,13 @@ import {
   drawNextCard,
   preloadImage,
 } from "../lib/game-selection";
+import { tickForMovedGap, vibrateForPlacement } from "../lib/haptics";
 import {
   createPlacementAnimationState,
   PlacementAnimationState,
   PlacementRequest,
 } from "../lib/placement-animation";
+import { useHaptics } from "../lib/use-haptics";
 import { GameDifficulty, GameState } from "../types/game";
 import { PreparedCard } from "../types/game";
 import { GameMode, SelectionRoute } from "../types/routes";
@@ -72,6 +74,8 @@ export default function Board(props: Props) {
   } = props;
   const restoredCompletedGame = restoredFromSnapshot && state.lives <= 0;
 
+  const haptics = useHaptics();
+  const lastGapTickRef = React.useRef(-Infinity);
   const [isDragging, setIsDragging] = React.useState(false);
   const [deckState, setDeckState] = React.useState<
     "hidden" | "ready" | "revealing"
@@ -325,20 +329,27 @@ export default function Board(props: Props) {
     const nextPreviewIndex = getProjectedDropIndex(point, rect);
     previewIndexRef.current = nextPreviewIndex;
     setPreviewIndex(nextPreviewIndex);
-    navigator.vibrate?.(20);
+    lastGapTickRef.current = -Infinity;
   }
 
-  const updatePreviewIndex = React.useCallback(
-    (nextPreviewIndex: number | null) => {
-      if (previewIndexRef.current === nextPreviewIndex) {
-        return;
-      }
+  function updatePreviewIndex(nextPreviewIndex: number | null) {
+    const previousPreviewIndex = previewIndexRef.current;
+    if (previousPreviewIndex === nextPreviewIndex) {
+      return;
+    }
 
-      previewIndexRef.current = nextPreviewIndex;
-      setPreviewIndex(nextPreviewIndex);
-    },
-    [],
-  );
+    previewIndexRef.current = nextPreviewIndex;
+    setPreviewIndex(nextPreviewIndex);
+
+    if (haptics.enabled) {
+      lastGapTickRef.current = tickForMovedGap(
+        previousPreviewIndex,
+        nextPreviewIndex,
+        performance.now(),
+        lastGapTickRef.current,
+      );
+    }
+  }
 
   function commitDeckDrop(
     card: PreparedCard,
@@ -727,6 +738,17 @@ export default function Board(props: Props) {
           [styles.topGameOver]: showGameOverSummary,
         })}
       >
+        {haptics.supported && !showGameOverSummary ? (
+          <button
+            aria-pressed={haptics.enabled}
+            className={styles.hapticsToggle}
+            onClick={haptics.toggle}
+            type="button"
+          >
+            Haptics{" "}
+            <span aria-hidden="true">{haptics.enabled ? "on" : "off"}</span>
+          </button>
+        ) : null}
         <div className={styles.statusArea}>
           <AnimatePresence mode="wait">
             {statusScene === "lives" ? (
@@ -828,6 +850,13 @@ export default function Board(props: Props) {
           flight={placementAnimation}
           onComplete={() => {
             if (pendingResolvedState) {
+              const resolvedCard = pendingResolvedState.played.find(
+                (card) => card.id === placementAnimation.card.id,
+              );
+              if (haptics.enabled && resolvedCard) {
+                vibrateForPlacement(resolvedCard.played.correct);
+              }
+
               if (pendingResolvedState.lives <= 0) {
                 setFrozenDeckState({
                   deckState,

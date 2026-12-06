@@ -67,3 +67,25 @@ export const bottom = style({
   position: "relative",
   width: "100%",
 });
+
+export const hapticsToggle = style({
+  appearance: "none",
+  background: "transparent",
+  border: "none",
+  borderRadius: vars.radius.pill,
+  color: vars.color.text,
+  cursor: "pointer",
+  font: "inherit",
+  fontSize: "0.75rem",
+  minHeight: 44,
+  paddingInline: vars.space.sm,
+  position: "absolute",
+  right: vars.space.sm,
+  top: 0,
+  zIndex: 1,
+  selectors: {
+    '&[aria-pressed="false"]': {
+      opacity: 0.65,
+    },
+  },
+});
