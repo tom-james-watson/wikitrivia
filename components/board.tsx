@@ -325,7 +325,6 @@ export default function Board(props: Props) {
     const nextPreviewIndex = getProjectedDropIndex(point, rect);
     previewIndexRef.current = nextPreviewIndex;
     setPreviewIndex(nextPreviewIndex);
-    navigator.vibrate?.(20);
   }
 
   const updatePreviewIndex = React.useCallback(
