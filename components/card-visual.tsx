@@ -9,6 +9,7 @@ import {
 import React, { Fragment } from "react";
 import { EFFECTS } from "../lib/effects";
 import { createWikimediaImageCandidates } from "../lib/image";
+import { formatTimelineYear } from "../lib/timeline-year";
 import { useCardImage } from "../lib/use-card-image";
 import { useCardTheme } from "../lib/use-card-theme";
 import { PlayedCard } from "../types/cards";
@@ -103,8 +104,7 @@ export default function CardVisual(props: Props) {
   );
   const { imageSrc } = useCardImage(imageCandidates);
   const cardThemeStyle = useCardTheme(item.deckThemeHue);
-  const yearLabel =
-    item.year < 0 ? `${Math.abs(item.year)} BCE` : String(item.year);
+  const yearLabel = formatTimelineYear(item.year);
   const effectiveAnimateTransform = animateTransform ?? {
     rotateY: flipped ? 180 : 0,
   };
